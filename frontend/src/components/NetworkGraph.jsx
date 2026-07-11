@@ -106,71 +106,105 @@ export default function NetworkGraph({ graphData, focusedNodeId, onNodeClick, ba
     });
   }, [baseRadius]);
 
+  const imageCacheRef = useRef({});
+
+  useEffect(() => {
+    graphData.nodes.forEach(node => {
+      if (node.avatar_url && !imageCacheRef.current[node.id]) {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          imageCacheRef.current[node.id] = img;
+          if (fgRef.current) fgRef.current.refresh();
+        };
+        img.src = node.avatar_url;
+      }
+    });
+  }, [graphData]);
+
   const nodeCanvasObject = useCallback((node, ctx, globalScale) => {
     const isCenter = node.id === focusedNodeId;
     const isMe = node.isMe === true;
-    const radius = (isCenter ? 22 : isMe ? 18 : 15) / globalScale;
-    const fontSize = Math.max(11 / globalScale, 2.5);
+    const r = (isCenter ? 26 : isMe ? 20 : 16) / globalScale;
+    const fontSize = Math.max(10 / globalScale, 2);
 
-    const isPathNode = node.isPathNode && !isCenter && !isMe;
+    const ringRx = r * 1.55;
+    const ringRy = r * 0.32;
+    const ringOffsetY = r * 0.38;
+    const ringWidth = (isCenter ? 3 : 2) / globalScale;
 
-    // ユーザー指定のノードカラー（自分・センターは専用色）
-    const userColor = node.node_color || '#6366f1';
-    const fillColor = isCenter ? userColor : isMe ? '#f59e0b' : isPathNode ? '#fff7ed' : '#e0e7ff';
-    // センターノードの枠色: userColorを少し暗くする
-    const centerStroke = isCenter ? (node.node_color || '#4338ca') : null;
-
+    // リングの後ろ半分（ノードより下に描画）
+    ctx.save();
     ctx.beginPath();
-    ctx.arc(node.x, node.y, radius, 0, 2 * Math.PI);
-    ctx.fillStyle = fillColor;
-    ctx.fill();
-    ctx.strokeStyle = centerStroke || (isMe ? '#d97706' : isPathNode ? '#fb923c' : '#a5b4fc');
-    ctx.lineWidth = (isCenter || isMe ? 3 : isPathNode ? 2 : 1.5) / globalScale;
+    ctx.ellipse(node.x, node.y + ringOffsetY, ringRx, ringRy, 0, Math.PI, 2 * Math.PI);
+    ctx.strokeStyle = isCenter ? 'rgba(160,160,210,0.45)' : isMe ? 'rgba(200,160,60,0.45)' : 'rgba(180,180,220,0.35)';
+    ctx.lineWidth = ringWidth;
     ctx.stroke();
+    ctx.restore();
 
-    // isMe のとき点線の枠で強調
-    if (isMe) {
+    // ノード白背景
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(node.x, node.y, r, 0, 2 * Math.PI);
+    ctx.fillStyle = 'white';
+    ctx.shadowColor = 'rgba(100,100,180,0.18)';
+    ctx.shadowBlur = 8 / globalScale;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = isCenter ? 'rgba(150,150,220,0.7)' : isMe ? 'rgba(200,150,40,0.6)' : 'rgba(200,200,230,0.6)';
+    ctx.lineWidth = (isCenter ? 2 : 1.5) / globalScale;
+    ctx.stroke();
+    ctx.restore();
+
+    // アバター or シルエット（円形クリップ）
+    const img = imageCacheRef.current[node.id];
+    const clipR = r * 0.87;
+    if (img) {
       ctx.save();
-      ctx.setLineDash([3 / globalScale, 2 / globalScale]);
       ctx.beginPath();
-      ctx.arc(node.x, node.y, radius + 3 / globalScale, 0, 2 * Math.PI);
-      ctx.strokeStyle = '#fbbf24';
-      ctx.lineWidth = 1.5 / globalScale;
-      ctx.stroke();
+      ctx.arc(node.x, node.y, clipR, 0, 2 * Math.PI);
+      ctx.clip();
+      ctx.drawImage(img, node.x - clipR, node.y - clipR, clipR * 2, clipR * 2);
       ctx.restore();
+    } else {
+      ctx.fillStyle = isCenter ? '#c7d2fe' : isMe ? '#fde68a' : '#e0e7ff';
+      ctx.beginPath();
+      ctx.arc(node.x, node.y - r * 0.18, r * 0.32, 0, 2 * Math.PI);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(node.x, node.y + r * 0.48, r * 0.4, r * 0.27, 0, Math.PI, 0);
+      ctx.fill();
     }
 
-    // Person icon
-    const iconColor = (isCenter || isMe) ? 'rgba(255,255,255,0.9)' : '#6366f1';
-    ctx.fillStyle = iconColor;
+    // リングの前半分（ノードより上に描画 = 手前）
+    ctx.save();
     ctx.beginPath();
-    ctx.arc(node.x, node.y - radius * 0.2, radius * 0.32, 0, 2 * Math.PI);
-    ctx.fill();
+    ctx.ellipse(node.x, node.y + ringOffsetY, ringRx, ringRy, 0, 0, Math.PI);
+    ctx.strokeStyle = isCenter ? 'rgba(180,180,240,0.85)' : isMe ? 'rgba(220,180,60,0.8)' : 'rgba(210,210,240,0.8)';
+    ctx.lineWidth = ringWidth;
+    ctx.stroke();
+    // リング上の小さな球
+    const pearlAngle = Math.PI * 0.5;
+    const px = node.x + Math.cos(pearlAngle) * ringRx;
+    const py = node.y + ringOffsetY + Math.sin(pearlAngle) * ringRy;
     ctx.beginPath();
-    ctx.ellipse(node.x, node.y + radius * 0.4, radius * 0.38, radius * 0.28, 0, Math.PI, 0);
+    ctx.arc(px, py, 2.5 / globalScale, 0, 2 * Math.PI);
+    ctx.fillStyle = isCenter ? 'rgba(160,160,230,0.9)' : 'rgba(210,210,240,0.95)';
     ctx.fill();
+    ctx.restore();
 
-    // Name label
-    ctx.font = `${(isCenter || isMe) ? 'bold ' : ''}${fontSize}px -apple-system, sans-serif`;
+    // 名前ラベル
+    const labelY = node.y + r + ringRy + 5 / globalScale;
+    const label = isMe ? `${node.name}（自分）` : node.name;
+    ctx.font = `${isCenter || isMe ? 'bold ' : ''}${fontSize}px -apple-system, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-
-    const label = isMe ? `${node.name}（自分）` : node.name;
-    const labelY = node.y + radius + 3 / globalScale;
-
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
     const tw = ctx.measureText(label).width;
-    ctx.fillRect(node.x - tw / 2 - 2 / globalScale, labelY - 1 / globalScale, tw + 4 / globalScale, fontSize + 2 / globalScale);
-
+    const pad = 2 / globalScale;
+    ctx.fillStyle = 'rgba(255,255,255,0.88)';
+    ctx.fillRect(node.x - tw / 2 - pad, labelY - pad, tw + pad * 2, fontSize + pad * 2);
     ctx.fillStyle = isCenter ? '#3730a3' : isMe ? '#92400e' : '#374151';
     ctx.fillText(label, node.x, labelY);
-
-    if (!isMe && node.company) {
-      const smallFont = fontSize * 0.82;
-      ctx.font = `${smallFont}px -apple-system, sans-serif`;
-      ctx.fillStyle = '#9ca3af';
-      ctx.fillText(node.company, node.x, labelY + fontSize + 2 / globalScale);
-    }
   }, [focusedNodeId]);
 
   const nodePointerAreaPaint = useCallback((node, color, ctx, globalScale) => {
@@ -185,6 +219,9 @@ export default function NetworkGraph({ graphData, focusedNodeId, onNodeClick, ba
     const start = link.source;
     const end = link.target;
     if (typeof start !== 'object' || typeof end !== 'object') return;
+
+    // 通常のリンクは非表示
+    if (!link.isPath) return;
 
     // 経路ハイライト（自分からの最短経路）
     if (link.isPath && !link.relationshipType) {
@@ -350,9 +387,7 @@ export default function NetworkGraph({ graphData, focusedNodeId, onNodeClick, ba
       onEngineStop={() => {
         if (fgRef.current) fgRef.current.zoomToFit(500, 50);
       }}
-      linkDirectionalParticles={link => link.isPhantom ? 0 : 2}
-      linkDirectionalParticleWidth={2}
-      linkDirectionalParticleColor={link => RELATIONSHIP_COLORS[link.relationshipType] || DEFAULT_COLOR}
+      linkDirectionalParticles={0}
       enableNodeDrag={false}
       minZoom={0.3}
       maxZoom={5}
