@@ -12,6 +12,8 @@ export default function Network() {
   const [loading, setLoading] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(window.innerWidth >= 768);
   const [activeFilters, setActiveFilters] = useState(new Set());
+  const [strengthFilter, setStrengthFilter] = useState(null);
+  const [baseRadius, setBaseRadius] = useState(0);
 
   useEffect(() => {
     if (focusedUserId) loadNetwork(focusedUserId);
@@ -116,12 +118,13 @@ export default function Network() {
       }
 
       const othersToPlace = neighbors.filter(n => !n.isMe && !n.isCenter);
-      const baseRadius = Math.max(80, neighbors.length * 20);
+      const computedBaseRadius = Math.max(80, neighbors.length * 20);
+      setBaseRadius(computedBaseRadius);
       const selfAngle = (!isSelf && meNode && !meNode.isCenter) ? -Math.PI * 0.75 : null;
 
       const getStrengthRadius = (metCount) => {
-        const minR = baseRadius * 0.25;
-        const maxR = baseRadius;
+        const minR = computedBaseRadius * 0.25;
+        const maxR = computedBaseRadius;
         const score = Math.min(metCount || 0, 30);
         return maxR - (maxR - minR) * (score / 30);
       };
@@ -174,16 +177,42 @@ export default function Network() {
     graphData.links.filter(l => l.relationshipType).map(l => l.relationshipType)
   )];
 
+  const getStrengthZone = (metCount) => {
+    if ((metCount || 0) >= 15) return '強';
+    if ((metCount || 0) >= 6) return '普通';
+    return '弱';
+  };
+
   const filteredGraphData = (() => {
-    if (activeFilters.size === 0) return graphData;
-    const visibleLinks = graphData.links.filter(l => !l.relationshipType || activeFilters.has(l.relationshipType));
-    const visibleNodeIds = new Set();
-    visibleLinks.forEach(l => {
-      visibleNodeIds.add(typeof l.source === 'object' ? l.source.id : l.source);
-      visibleNodeIds.add(typeof l.target === 'object' ? l.target.id : l.target);
-    });
-    graphData.nodes.forEach(n => { if (n.isCenter || n.isMe) visibleNodeIds.add(n.id); });
-    return { nodes: graphData.nodes.filter(n => visibleNodeIds.has(n.id)), links: visibleLinks };
+    let data = graphData;
+
+    if (activeFilters.size > 0) {
+      const visibleLinks = data.links.filter(l => !l.relationshipType || activeFilters.has(l.relationshipType));
+      const visibleNodeIds = new Set();
+      visibleLinks.forEach(l => {
+        visibleNodeIds.add(typeof l.source === 'object' ? l.source.id : l.source);
+        visibleNodeIds.add(typeof l.target === 'object' ? l.target.id : l.target);
+      });
+      data.nodes.forEach(n => { if (n.isCenter || n.isMe) visibleNodeIds.add(n.id); });
+      data = { nodes: data.nodes.filter(n => visibleNodeIds.has(n.id)), links: visibleLinks };
+    }
+
+    if (strengthFilter) {
+      const visibleNodeIds = new Set();
+      data.nodes.forEach(n => {
+        if (n.isCenter || n.isMe || getStrengthZone(n.met_count) === strengthFilter) {
+          visibleNodeIds.add(n.id);
+        }
+      });
+      const visibleLinks = data.links.filter(l => {
+        const sid = typeof l.source === 'object' ? l.source.id : l.source;
+        const tid = typeof l.target === 'object' ? l.target.id : l.target;
+        return visibleNodeIds.has(sid) && visibleNodeIds.has(tid);
+      });
+      data = { nodes: data.nodes.filter(n => visibleNodeIds.has(n.id)), links: visibleLinks };
+    }
+
+    return data;
   })();
 
   return (
@@ -277,7 +306,41 @@ export default function Network() {
             graphData={filteredGraphData}
             focusedNodeId={String(focusedUserId)}
             onNodeClick={handleNodeClick}
+            baseRadius={baseRadius}
           />
+        )}
+
+        {!loading && (
+          <div className="absolute left-0 right-0 flex justify-center px-4 pointer-events-none" style={{ bottom: '56px' }}>
+            <div className="flex gap-2 pointer-events-auto">
+              {[
+                { zone: '強', bg: '#fee2e2', color: '#ef4444', border: '#fca5a5' },
+                { zone: '普通', bg: '#fef9c3', color: '#ca8a04', border: '#fde047' },
+                { zone: '弱', bg: '#dbeafe', color: '#3b82f6', border: '#93c5fd' },
+              ].map(({ zone, bg, color, border }) => (
+                <button
+                  key={zone}
+                  onClick={() => setStrengthFilter(prev => prev === zone ? null : zone)}
+                  className="px-3 py-1.5 rounded-full text-xs font-bold shadow-md border-2 transition-all"
+                  style={{
+                    backgroundColor: strengthFilter === zone ? color : bg,
+                    borderColor: strengthFilter === zone ? color : border,
+                    color: strengthFilter === zone ? 'white' : color,
+                  }}
+                >
+                  {zone}
+                </button>
+              ))}
+              {strengthFilter && (
+                <button
+                  onClick={() => setStrengthFilter(null)}
+                  className="px-3 py-1.5 rounded-full text-xs font-medium bg-gray-800 text-white shadow-md"
+                >
+                  全て
+                </button>
+              )}
+            </div>
+          </div>
         )}
 
         {!loading && availableTypes.length > 0 && (

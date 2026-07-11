@@ -15,7 +15,13 @@ const RELATIONSHIP_COLORS = {
 
 const DEFAULT_COLOR = '#94a3b8';
 
-export default function NetworkGraph({ graphData, focusedNodeId, onNodeClick }) {
+const ZONE_COLORS = {
+  強: { fill: 'rgba(254, 226, 226, 0.55)', label: 'rgba(239,68,68,0.75)', border: 'rgba(239,68,68,0.25)' },
+  普通: { fill: 'rgba(254, 249, 195, 0.55)', label: 'rgba(202,138,4,0.75)', border: 'rgba(234,179,8,0.25)' },
+  弱: { fill: 'rgba(219, 234, 254, 0.45)', label: 'rgba(96,165,250,0.75)', border: 'rgba(96,165,250,0.25)' },
+};
+
+export default function NetworkGraph({ graphData, focusedNodeId, onNodeClick, baseRadius = 0 }) {
   const fgRef = useRef();
   const containerRef = useRef();
   const [dims, setDims] = useState({ width: 800, height: 600 });
@@ -41,6 +47,64 @@ export default function NetworkGraph({ graphData, focusedNodeId, onNodeClick }) 
     fgRef.current.d3Force('link', null);
     fgRef.current.d3Force('center', null);
   }, [graphData]);
+
+  const onRenderFramePre = useCallback((ctx, globalScale) => {
+    if (!baseRadius || baseRadius <= 0) return;
+    const r = baseRadius;
+
+    // 弱ゾーン（外側・青）
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, 2 * Math.PI);
+    ctx.fillStyle = ZONE_COLORS.弱.fill;
+    ctx.fill();
+    ctx.strokeStyle = ZONE_COLORS.弱.border;
+    ctx.lineWidth = 1.5 / globalScale;
+    ctx.setLineDash([4 / globalScale, 4 / globalScale]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 普通ゾーン（中・黄）
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.85, 0, 2 * Math.PI);
+    ctx.fillStyle = ZONE_COLORS.普通.fill;
+    ctx.fill();
+    ctx.strokeStyle = ZONE_COLORS.普通.border;
+    ctx.lineWidth = 1.5 / globalScale;
+    ctx.setLineDash([4 / globalScale, 4 / globalScale]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 強ゾーン（内側・赤）
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.625, 0, 2 * Math.PI);
+    ctx.fillStyle = ZONE_COLORS.強.fill;
+    ctx.fill();
+    ctx.strokeStyle = ZONE_COLORS.強.border;
+    ctx.lineWidth = 1.5 / globalScale;
+    ctx.setLineDash([4 / globalScale, 4 / globalScale]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // ゾーンラベル
+    const fontSize = 10 / globalScale;
+    ctx.font = `bold ${fontSize}px -apple-system, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    [
+      { label: '強', x: 0, y: -(r * 0.625 - fontSize * 1.5) },
+      { label: '普通', x: 0, y: -(r * 0.85 - fontSize * 1.5) },
+      { label: '弱', x: 0, y: -(r - fontSize * 1.5) },
+    ].forEach(({ label, x, y }) => {
+      const col = ZONE_COLORS[label];
+      const tw = ctx.measureText(label).width;
+      const pad = 3 / globalScale;
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.fillRect(x - tw / 2 - pad, y - fontSize / 2 - pad, tw + pad * 2, fontSize + pad * 2);
+      ctx.fillStyle = col.label;
+      ctx.fillText(label, x, y);
+    });
+  }, [baseRadius]);
 
   const nodeCanvasObject = useCallback((node, ctx, globalScale) => {
     const isCenter = node.id === focusedNodeId;
@@ -280,6 +344,7 @@ export default function NetworkGraph({ graphData, focusedNodeId, onNodeClick }) 
       nodePointerAreaPaint={nodePointerAreaPaint}
       linkCanvasObject={linkCanvasObject}
       onNodeClick={onNodeClick}
+      onRenderFramePre={onRenderFramePre}
       backgroundColor="#f8fafc"
       cooldownTicks={10}
       onEngineStop={() => {
