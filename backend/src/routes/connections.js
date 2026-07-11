@@ -9,6 +9,8 @@ router.get('/list', requireAuth, async (req, res) => {
   try {
     const result = await pool.query(`
       SELECT
+        c.id as connection_id,
+        c.met_count,
         CASE WHEN c.requester_id = $1 THEN c.receiver_id ELSE c.requester_id END as user_id,
         CASE WHEN c.requester_id = $1 THEN u2.name ELSE u1.name END as name,
         CASE WHEN c.requester_id = $1 THEN u2.company ELSE u1.company END as company,
@@ -20,7 +22,7 @@ router.get('/list', requireAuth, async (req, res) => {
       JOIN users u1 ON u1.id = c.requester_id
       JOIN users u2 ON u2.id = c.receiver_id
       WHERE c.status = 'accepted' AND (c.requester_id = $1 OR c.receiver_id = $1)
-      ORDER BY c.created_at DESC
+      ORDER BY c.met_count DESC, c.created_at DESC
     `, [req.user.id]);
     res.json(result.rows);
   } catch {
@@ -59,7 +61,7 @@ router.get('/status/:targetId', requireAuth, async (req, res) => {
 router.get('/network/:userId', requireAuth, async (req, res) => {
   try {
     const result = await pool.query(`
-      SELECT c.id, c.requester_id, c.receiver_id, c.relationship_type,
+      SELECT c.id, c.requester_id, c.receiver_id, c.relationship_type, c.met_count,
              u1.name as requester_name, u1.company as requester_company, u1.node_color as requester_node_color,
              u2.name as receiver_name, u2.company as receiver_company, u2.node_color as receiver_node_color
       FROM connections c
@@ -153,6 +155,25 @@ router.post('/', requireAuth, async (req, res) => {
     res.status(201).json(result.rows[0]);
   } catch (err) {
     if (err.code === '23505') return res.status(409).json({ error: '既に申請済みです' });
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+router.put('/:id/met', requireAuth, async (req, res) => {
+  const { delta } = req.body;
+  if (delta !== 1 && delta !== -1) return res.status(400).json({ error: 'delta must be 1 or -1' });
+  try {
+    const result = await pool.query(
+      `UPDATE connections
+       SET met_count = GREATEST(0, COALESCE(met_count, 0) + $1)
+       WHERE id = $2 AND status = 'accepted'
+         AND (requester_id = $3 OR receiver_id = $3)
+       RETURNING met_count`,
+      [delta, req.params.id, req.user.id]
+    );
+    if (!result.rows[0]) return res.status(404).json({ error: '繋がりが見つかりません' });
+    res.json({ met_count: result.rows[0].met_count });
+  } catch {
     res.status(500).json({ error: 'Server error' });
   }
 });

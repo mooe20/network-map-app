@@ -48,6 +48,15 @@ export default function Connections() {
     setPending(prev => prev.filter(r => r.id !== id));
   };
 
+  const handleMet = async (connectionId, delta) => {
+    try {
+      const res = await api.put(`/connections/${connectionId}/met`, { delta });
+      setConnections(prev => prev.map(c =>
+        c.connection_id === connectionId ? { ...c, met_count: res.data.met_count } : c
+      ));
+    } catch {}
+  };
+
   if (loading) {
     return (
       <div className="flex h-full items-center justify-center text-gray-400 text-sm">
@@ -136,32 +145,54 @@ export default function Connections() {
           ) : (
             <div className="space-y-2">
               {connections.map(conn => (
-                <Link
-                  key={conn.user_id}
-                  to={`/profile/${conn.user_id}`}
-                  className="flex items-center gap-3 bg-white rounded-2xl p-3 shadow-sm border border-gray-100 hover:border-indigo-200 transition-colors"
-                >
-                  <div
-                    className="w-11 h-11 rounded-full flex items-center justify-center text-white font-bold text-base flex-shrink-0"
-                    style={{ backgroundColor: conn.node_color || '#6366f1' }}
+                <div key={conn.user_id} className="bg-white rounded-2xl shadow-sm border border-gray-100">
+                  <Link
+                    to={`/profile/${conn.user_id}`}
+                    className="flex items-center gap-3 p-3"
                   >
-                    {conn.name[0]}
+                    <div
+                      className="w-11 h-11 rounded-full flex items-center justify-center text-white font-bold text-base flex-shrink-0"
+                      style={{ backgroundColor: conn.node_color || '#6366f1' }}
+                    >
+                      {conn.name[0]}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold text-sm text-gray-900 truncate">{conn.name}</p>
+                      {conn.company && <p className="text-xs text-gray-500 truncate">{conn.company}</p>}
+                      <span className="inline-flex items-center gap-1 mt-0.5">
+                        <span
+                          className="w-2 h-2 rounded-full inline-block"
+                          style={{ backgroundColor: RELATIONSHIP_COLORS[conn.relationship_type] || '#94a3b8' }}
+                        />
+                        <span className="text-xs text-gray-400">{conn.relationship_type}</span>
+                      </span>
+                    </div>
+                    <svg className="w-4 h-4 text-gray-300 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                    </svg>
+                  </Link>
+                  {/* 会った回数 */}
+                  <div className="flex items-center justify-between px-3 pb-3 pt-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs text-gray-400">会った回数</span>
+                      <span className="text-xs font-bold text-gray-700">{conn.met_count || 0}回</span>
+                      {(conn.met_count || 0) >= 15 && <span className="text-[10px] bg-red-50 text-red-500 font-medium px-1.5 py-0.5 rounded-full">強</span>}
+                      {(conn.met_count || 0) >= 6 && (conn.met_count || 0) < 15 && <span className="text-[10px] bg-indigo-50 text-indigo-500 font-medium px-1.5 py-0.5 rounded-full">中</span>}
+                      {(conn.met_count || 0) < 6 && (conn.met_count || 0) > 0 && <span className="text-[10px] bg-gray-100 text-gray-400 font-medium px-1.5 py-0.5 rounded-full">弱</span>}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => handleMet(conn.connection_id, -1)}
+                        disabled={!conn.met_count}
+                        className="w-7 h-7 rounded-lg bg-gray-100 text-gray-500 font-bold text-base flex items-center justify-center disabled:opacity-30 active:bg-gray-200"
+                      >−</button>
+                      <button
+                        onClick={() => handleMet(conn.connection_id, 1)}
+                        className="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-600 font-bold text-base flex items-center justify-center active:bg-indigo-200"
+                      >＋</button>
+                    </div>
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold text-sm text-gray-900 truncate">{conn.name}</p>
-                    {conn.company && <p className="text-xs text-gray-500 truncate">{conn.company}</p>}
-                    <span className="inline-flex items-center gap-1 mt-0.5">
-                      <span
-                        className="w-2 h-2 rounded-full inline-block"
-                        style={{ backgroundColor: RELATIONSHIP_COLORS[conn.relationship_type] || '#94a3b8' }}
-                      />
-                      <span className="text-xs text-gray-400">{conn.relationship_type}</span>
-                    </span>
-                  </div>
-                  <svg className="w-4 h-4 text-gray-300 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                  </svg>
-                </Link>
+                </div>
               ))}
             </div>
           )}

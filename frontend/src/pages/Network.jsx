@@ -47,13 +47,21 @@ export default function Network() {
       connections.forEach(conn => {
         const rid = String(conn.requester_id);
         const eid = String(conn.receiver_id);
+        const metCount = conn.met_count || 0;
+        const connectedToFocus = rid === focusId || eid === focusId;
         if (!nodesMap.has(rid))
-          nodesMap.set(rid, { id: rid, name: conn.requester_name, company: conn.requester_company, node_color: conn.requester_node_color || '#6366f1' });
+          nodesMap.set(rid, { id: rid, name: conn.requester_name, company: conn.requester_company, node_color: conn.requester_node_color || '#6366f1', met_count: connectedToFocus && eid === focusId ? metCount : 0 });
         if (!nodesMap.has(eid))
-          nodesMap.set(eid, { id: eid, name: conn.receiver_name, company: conn.receiver_company, node_color: conn.receiver_node_color || '#6366f1' });
+          nodesMap.set(eid, { id: eid, name: conn.receiver_name, company: conn.receiver_company, node_color: conn.receiver_node_color || '#6366f1', met_count: connectedToFocus && rid === focusId ? metCount : 0 });
+        // met_countをfocusノードに直接繋がるノードに設定
+        if (connectedToFocus) {
+          const neighborId = rid === focusId ? eid : rid;
+          const node = nodesMap.get(neighborId);
+          if (node) node.met_count = metCount;
+        }
         const key = [rid, eid].sort().join('-');
         if (!linksMap.has(key))
-          linksMap.set(key, { source: rid, target: eid, label: conn.relationship_type, relationshipType: conn.relationship_type });
+          linksMap.set(key, { source: rid, target: eid, label: conn.relationship_type, relationshipType: conn.relationship_type, met_count: metCount });
       });
 
       if (!isSelf && !nodesMap.has(myId)) {
@@ -108,16 +116,25 @@ export default function Network() {
       }
 
       const othersToPlace = neighbors.filter(n => !n.isMe && !n.isCenter);
-      const radius = Math.max(60, neighbors.length * 18);
+      const baseRadius = Math.max(80, neighbors.length * 20);
       const selfAngle = (!isSelf && meNode && !meNode.isCenter) ? -Math.PI * 0.75 : null;
+
+      const getStrengthRadius = (metCount) => {
+        const minR = baseRadius * 0.25;
+        const maxR = baseRadius;
+        const score = Math.min(metCount || 0, 30);
+        return maxR - (maxR - minR) * (score / 30);
+      };
+
       othersToPlace.forEach((node, i) => {
         let baseAngle = (2 * Math.PI * i) / othersToPlace.length;
         if (selfAngle !== null) {
           const gap = (2 * Math.PI) / (othersToPlace.length + 1);
           baseAngle = selfAngle + gap * (i + 1);
         }
-        node.fx = Math.cos(baseAngle) * radius;
-        node.fy = Math.sin(baseAngle) * radius;
+        const r = getStrengthRadius(node.met_count);
+        node.fx = Math.cos(baseAngle) * r;
+        node.fy = Math.sin(baseAngle) * r;
         node.x = node.fx;
         node.y = node.fy;
       });
