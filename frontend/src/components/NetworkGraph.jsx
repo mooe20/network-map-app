@@ -52,57 +52,31 @@ export default function NetworkGraph({ graphData, focusedNodeId, onNodeClick, ba
     if (!baseRadius || baseRadius <= 0) return;
     const r = baseRadius;
 
-    // 弱ゾーン（外側・青）
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, 2 * Math.PI);
-    ctx.fillStyle = ZONE_COLORS.弱.fill;
-    ctx.fill();
-    ctx.strokeStyle = ZONE_COLORS.弱.border;
-    ctx.lineWidth = 1.5 / globalScale;
-    ctx.setLineDash([4 / globalScale, 4 / globalScale]);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // 普通ゾーン（中・黄）
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 0.85, 0, 2 * Math.PI);
-    ctx.fillStyle = ZONE_COLORS.普通.fill;
-    ctx.fill();
-    ctx.strokeStyle = ZONE_COLORS.普通.border;
-    ctx.lineWidth = 1.5 / globalScale;
-    ctx.setLineDash([4 / globalScale, 4 / globalScale]);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // 強ゾーン（内側・赤）
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 0.625, 0, 2 * Math.PI);
-    ctx.fillStyle = ZONE_COLORS.強.fill;
-    ctx.fill();
-    ctx.strokeStyle = ZONE_COLORS.強.border;
-    ctx.lineWidth = 1.5 / globalScale;
-    ctx.setLineDash([4 / globalScale, 4 / globalScale]);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // ゾーンラベル
-    const fontSize = 10 / globalScale;
-    ctx.font = `bold ${fontSize}px -apple-system, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-
+    // エレガントな軌道リング（塗り潰しなし・細線のみ）
     [
-      { label: '強', x: 0, y: -(r * 0.625 - fontSize * 1.5) },
-      { label: '普通', x: 0, y: -(r * 0.85 - fontSize * 1.5) },
-      { label: '弱', x: 0, y: -(r - fontSize * 1.5) },
-    ].forEach(({ label, x, y }) => {
-      const col = ZONE_COLORS[label];
-      const tw = ctx.measureText(label).width;
-      const pad = 3 / globalScale;
-      ctx.fillStyle = 'rgba(255,255,255,0.75)';
-      ctx.fillRect(x - tw / 2 - pad, y - fontSize / 2 - pad, tw + pad * 2, fontSize + pad * 2);
-      ctx.fillStyle = col.label;
-      ctx.fillText(label, x, y);
+      { ratio: 1.0, opacity: 0.10 },
+      { ratio: 0.85, opacity: 0.13 },
+      { ratio: 0.625, opacity: 0.16 },
+    ].forEach(({ ratio, opacity }) => {
+      ctx.beginPath();
+      ctx.arc(0, 0, r * ratio, 0, 2 * Math.PI);
+      ctx.strokeStyle = `rgba(150, 150, 200, ${opacity})`;
+      ctx.lineWidth = 1.2 / globalScale;
+      ctx.stroke();
+    });
+
+    // ゾーンラベル（控えめ）
+    const fontSize = 9 / globalScale;
+    ctx.font = `${fontSize}px -apple-system, sans-serif`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    [
+      { label: '強', ratio: 0.625, color: 'rgba(200,140,40,0.45)' },
+      { label: '普通', ratio: 0.85, color: 'rgba(150,150,185,0.45)' },
+      { label: '弱', ratio: 1.0, color: 'rgba(150,150,185,0.38)' },
+    ].forEach(({ label, ratio, color }) => {
+      ctx.fillStyle = color;
+      ctx.fillText(label, r * ratio + 4 / globalScale, 0);
     });
   }, [baseRadius]);
 
@@ -125,85 +99,145 @@ export default function NetworkGraph({ graphData, focusedNodeId, onNodeClick, ba
   const nodeCanvasObject = useCallback((node, ctx, globalScale) => {
     const isCenter = node.id === focusedNodeId;
     const isMe = node.isMe === true;
-    const r = (isCenter ? 26 : isMe ? 20 : 16) / globalScale;
+    const r = (isCenter ? 28 : isMe ? 22 : 16) / globalScale;
     const fontSize = Math.max(10 / globalScale, 2);
 
-    const ringRx = r * 1.55;
-    const ringRy = r * 0.32;
-    const ringOffsetY = r * 0.38;
-    const ringWidth = (isCenter ? 3 : 2) / globalScale;
+    // 強さによるグロー色
+    const metCount = node.met_count || 0;
+    let glowColor, glowColorFaint, ringStroke;
+    if (isCenter) {
+      glowColor    = 'rgba(170,150,255,0.90)';
+      glowColorFaint = 'rgba(200,185,255,0.50)';
+      ringStroke   = 'rgba(190,175,255,0.85)';
+    } else if (metCount >= 15) {
+      glowColor    = 'rgba(255,165,50,0.90)';
+      glowColorFaint = 'rgba(255,200,100,0.50)';
+      ringStroke   = 'rgba(255,190,80,0.85)';
+    } else if (metCount >= 6) {
+      glowColor    = 'rgba(255,200,130,0.75)';
+      glowColorFaint = 'rgba(255,220,160,0.40)';
+      ringStroke   = 'rgba(240,200,130,0.75)';
+    } else {
+      glowColor    = 'rgba(195,195,220,0.65)';
+      glowColorFaint = 'rgba(210,210,230,0.35)';
+      ringStroke   = 'rgba(205,205,225,0.70)';
+    }
 
-    // リングの後ろ半分（ノードより下に描画）
+    const ringRx = r * 1.55;
+    const ringRy = r * 0.30;
+    const ringOffsetY = r * 0.42;
+    const ringW = (isCenter ? 2.5 : 1.8) / globalScale;
+
+    // ── グロー光源（リング下のぼんやり光）
+    ctx.save();
+    ctx.shadowColor = glowColor;
+    ctx.shadowBlur = 18 / globalScale;
+    ctx.beginPath();
+    ctx.ellipse(node.x, node.y + ringOffsetY, ringRx * 0.85, ringRy * 0.9, 0, 0, 2 * Math.PI);
+    ctx.strokeStyle = glowColor;
+    ctx.lineWidth = ringW * 1.5;
+    ctx.stroke();
+    ctx.restore();
+
+    // ── リング後半（球の後ろ側）
     ctx.save();
     ctx.beginPath();
     ctx.ellipse(node.x, node.y + ringOffsetY, ringRx, ringRy, 0, Math.PI, 2 * Math.PI);
-    ctx.strokeStyle = isCenter ? 'rgba(160,160,210,0.45)' : isMe ? 'rgba(200,160,60,0.45)' : 'rgba(180,180,220,0.35)';
-    ctx.lineWidth = ringWidth;
+    ctx.strokeStyle = glowColorFaint;
+    ctx.lineWidth = ringW;
     ctx.stroke();
     ctx.restore();
 
-    // ノード白背景
+    // ── 球体：放射グラデーション
+    const grad = ctx.createRadialGradient(
+      node.x - r * 0.30, node.y - r * 0.30, r * 0.04,
+      node.x + r * 0.08, node.y + r * 0.08, r * 1.05
+    );
+    grad.addColorStop(0.00, '#ffffff');
+    grad.addColorStop(0.45, '#f8f8fc');
+    grad.addColorStop(0.80, '#eeeef6');
+    grad.addColorStop(1.00, '#e0e0ee');
+
     ctx.save();
+    ctx.shadowColor = 'rgba(140,130,200,0.22)';
+    ctx.shadowBlur = 12 / globalScale;
     ctx.beginPath();
     ctx.arc(node.x, node.y, r, 0, 2 * Math.PI);
-    ctx.fillStyle = 'white';
-    ctx.shadowColor = 'rgba(100,100,180,0.18)';
-    ctx.shadowBlur = 8 / globalScale;
+    ctx.fillStyle = grad;
     ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.strokeStyle = isCenter ? 'rgba(150,150,220,0.7)' : isMe ? 'rgba(200,150,40,0.6)' : 'rgba(200,200,230,0.6)';
-    ctx.lineWidth = (isCenter ? 2 : 1.5) / globalScale;
-    ctx.stroke();
     ctx.restore();
 
-    // アバター or シルエット（円形クリップ）
+    // ── アバター写真（あれば）
     const img = imageCacheRef.current[node.id];
-    const clipR = r * 0.87;
     if (img) {
+      const clipR = r * 0.86;
       ctx.save();
       ctx.beginPath();
       ctx.arc(node.x, node.y, clipR, 0, 2 * Math.PI);
       ctx.clip();
-      ctx.drawImage(img, node.x - clipR, node.y - clipR, clipR * 2, clipR * 2);
+      // 上半分だけ表示（顔寄り）
+      ctx.drawImage(img, node.x - clipR, node.y - clipR * 1.1, clipR * 2, clipR * 2.2);
+      ctx.restore();
+      // 下側をグラデーションでフェードアウト
+      const fade = ctx.createRadialGradient(node.x, node.y + r * 0.2, r * 0.3, node.x, node.y + r * 0.2, r * 0.95);
+      fade.addColorStop(0, 'rgba(235,235,245,0)');
+      fade.addColorStop(1, 'rgba(235,235,245,0.55)');
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(node.x, node.y, r * 0.86, 0, 2 * Math.PI);
+      ctx.fillStyle = fade;
+      ctx.fill();
       ctx.restore();
     } else {
-      ctx.fillStyle = isCenter ? '#c7d2fe' : isMe ? '#fde68a' : '#e0e7ff';
+      // シルエット（グラデーション色）
+      const silColor = isCenter ? '#b8b0f0' : isMe ? '#f0c060' : '#c5c5df';
+      ctx.fillStyle = silColor;
       ctx.beginPath();
-      ctx.arc(node.x, node.y - r * 0.18, r * 0.32, 0, 2 * Math.PI);
+      ctx.arc(node.x, node.y - r * 0.16, r * 0.30, 0, 2 * Math.PI);
       ctx.fill();
       ctx.beginPath();
-      ctx.ellipse(node.x, node.y + r * 0.48, r * 0.4, r * 0.27, 0, Math.PI, 0);
+      ctx.ellipse(node.x, node.y + r * 0.48, r * 0.38, r * 0.25, 0, Math.PI, 0);
       ctx.fill();
     }
 
-    // リングの前半分（ノードより上に描画 = 手前）
+    // ── リング前半（球の手前側）
     ctx.save();
+    ctx.shadowColor = glowColor;
+    ctx.shadowBlur = 8 / globalScale;
     ctx.beginPath();
     ctx.ellipse(node.x, node.y + ringOffsetY, ringRx, ringRy, 0, 0, Math.PI);
-    ctx.strokeStyle = isCenter ? 'rgba(180,180,240,0.85)' : isMe ? 'rgba(220,180,60,0.8)' : 'rgba(210,210,240,0.8)';
-    ctx.lineWidth = ringWidth;
+    ctx.strokeStyle = ringStroke;
+    ctx.lineWidth = ringW;
     ctx.stroke();
-    // リング上の小さな球
-    const pearlAngle = Math.PI * 0.5;
-    const px = node.x + Math.cos(pearlAngle) * ringRx;
-    const py = node.y + ringOffsetY + Math.sin(pearlAngle) * ringRy;
+    ctx.restore();
+
+    // ── パール（リング右端）
+    const px = node.x + ringRx;
+    const py = node.y + ringOffsetY;
+    const pearlR = (isCenter ? 4 : 2.8) / globalScale;
+    const pearlGrad = ctx.createRadialGradient(px - pearlR * 0.3, py - pearlR * 0.3, pearlR * 0.05, px, py, pearlR);
+    pearlGrad.addColorStop(0, '#ffffff');
+    pearlGrad.addColorStop(1, isCenter ? '#c0b8f8' : metCount >= 6 ? '#f8d090' : '#d8d8ec');
+    ctx.save();
+    ctx.shadowColor = glowColor;
+    ctx.shadowBlur = 6 / globalScale;
     ctx.beginPath();
-    ctx.arc(px, py, 2.5 / globalScale, 0, 2 * Math.PI);
-    ctx.fillStyle = isCenter ? 'rgba(160,160,230,0.9)' : 'rgba(210,210,240,0.95)';
+    ctx.arc(px, py, pearlR, 0, 2 * Math.PI);
+    ctx.fillStyle = pearlGrad;
     ctx.fill();
     ctx.restore();
 
-    // 名前ラベル
-    const labelY = node.y + r + ringRy + 5 / globalScale;
+    // ── 名前ラベル
+    const labelY = node.y + r + ringRy + 6 / globalScale;
     const label = isMe ? `${node.name}（自分）` : node.name;
     ctx.font = `${isCenter || isMe ? 'bold ' : ''}${fontSize}px -apple-system, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     const tw = ctx.measureText(label).width;
-    const pad = 2 / globalScale;
-    ctx.fillStyle = 'rgba(255,255,255,0.88)';
-    ctx.fillRect(node.x - tw / 2 - pad, labelY - pad, tw + pad * 2, fontSize + pad * 2);
-    ctx.fillStyle = isCenter ? '#3730a3' : isMe ? '#92400e' : '#374151';
+    const pad = 2.5 / globalScale;
+    ctx.fillStyle = 'rgba(255,255,255,0.82)';
+    ctx.fillRect(node.x - tw / 2 - pad, labelY - pad * 0.5, tw + pad * 2, fontSize + pad);
+    ctx.fillStyle = isCenter ? '#4338ca' : isMe ? '#92400e' : '#4b5563';
     ctx.fillText(label, node.x, labelY);
   }, [focusedNodeId]);
 
