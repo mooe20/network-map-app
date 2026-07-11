@@ -353,7 +353,7 @@ export default function NetworkGraph({ graphData, focusedNodeId, onNodeClick, ba
       linkDirectionalParticles={link => link.isPhantom ? 0 : 2}
       linkDirectionalParticleWidth={2}
       linkDirectionalParticleColor={link => RELATIONSHIP_COLORS[link.relationshipType] || DEFAULT_COLOR}
-      enableNodeDrag={true}
+      enableNodeDrag={false}
       minZoom={0.3}
       maxZoom={5}
     />
