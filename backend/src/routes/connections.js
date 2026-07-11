@@ -4,6 +4,30 @@ import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
 
+// 自分の繋がり一覧（accepted）
+router.get('/list', requireAuth, async (req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT
+        CASE WHEN c.requester_id = $1 THEN c.receiver_id ELSE c.requester_id END as user_id,
+        CASE WHEN c.requester_id = $1 THEN u2.name ELSE u1.name END as name,
+        CASE WHEN c.requester_id = $1 THEN u2.company ELSE u1.company END as company,
+        CASE WHEN c.requester_id = $1 THEN u2.title ELSE u1.title END as title,
+        CASE WHEN c.requester_id = $1 THEN u2.avatar_url ELSE u1.avatar_url END as avatar_url,
+        CASE WHEN c.requester_id = $1 THEN u2.node_color ELSE u1.node_color END as node_color,
+        c.relationship_type, c.created_at
+      FROM connections c
+      JOIN users u1 ON u1.id = c.requester_id
+      JOIN users u2 ON u2.id = c.receiver_id
+      WHERE c.status = 'accepted' AND (c.requester_id = $1 OR c.receiver_id = $1)
+      ORDER BY c.created_at DESC
+    `, [req.user.id]);
+    res.json(result.rows);
+  } catch {
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
 router.get('/pending', requireAuth, async (req, res) => {
   try {
     const result = await pool.query(`
