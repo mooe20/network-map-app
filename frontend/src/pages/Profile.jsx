@@ -304,31 +304,44 @@ export default function Profile() {
   };
 
   if (loading) return (
-    <div className="flex h-screen items-center justify-center text-gray-400">読み込み中...</div>
+    <div className="flex h-full items-center justify-center text-gray-400">読み込み中...</div>
   );
   if (!profile) return null;
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <nav className="bg-white border-b px-4 py-3 flex items-center justify-between sticky top-0 z-10" style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top, 0px))' }}>
-        <Link to="/" className="flex items-center gap-1.5 text-indigo-600 font-medium text-sm hover:text-indigo-800">
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-          </svg>
-          人脈マップ
-        </Link>
-        {isOwn && !editing && (
-          <button
-            onClick={() => setEditing(true)}
-            className="text-sm bg-indigo-600 text-white px-3 py-1.5 rounded-lg hover:bg-indigo-700 transition-colors"
-          >
-            編集
-          </button>
+    <div className="flex flex-col h-full bg-white overflow-hidden">
+      {/* ヘッダー */}
+      <div
+        className="flex-shrink-0 flex items-center justify-between px-4 pb-3 bg-white border-b"
+        style={{ paddingTop: 'max(1rem, env(safe-area-inset-top, 0px))' }}
+      >
+        {isOwn ? (
+          <>
+            <div className="w-8" />
+            <h1 className="text-base font-bold text-gray-900">プロフィール</h1>
+            <button onClick={() => setEditing(v => !v)} className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 transition-colors">
+              <svg className="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+            </button>
+          </>
+        ) : (
+          <>
+            <button onClick={() => navigate(-1)} className="flex items-center gap-1 text-indigo-600 text-sm font-medium">
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+              </svg>
+              戻る
+            </button>
+            <h1 className="text-base font-bold text-gray-900">{profile.name}</h1>
+            <div className="w-12" />
+          </>
         )}
-      </nav>
+      </div>
 
-      <div className="max-w-lg mx-auto py-8 px-4">
-        <div className="bg-white rounded-2xl shadow-sm p-6">
+      <div className="flex-1 overflow-y-auto">
+        <div className="max-w-lg mx-auto px-4 py-6 pb-8">
           {editing ? (
             <EditForm
               form={form}
@@ -487,93 +500,60 @@ function MajorInput({ value, onChange }) {
 }
 
 function ViewProfile({ profile, isOwn, connectionStatus, onConnectClick, connections }) {
+  const connectionStrength = Math.min(99, connections.length * 8 + (connections.some(c => c.relationship_type === '♡') ? 15 : 0));
+
+  const bioParts = profile.bio
+    ? profile.bio.split(/(#[^\s#]+)/g)
+    : [];
+
   return (
-    <div>
-      <div className="flex items-start gap-4 mb-4">
-        <div className="w-16 h-16 rounded-2xl bg-indigo-100 flex items-center justify-center text-indigo-600 text-2xl font-bold overflow-hidden flex-shrink-0">
-          {profile.avatar_url
-            ? <img src={profile.avatar_url} alt={profile.name} className="w-full h-full object-cover" />
-            : profile.name[0]
-          }
-        </div>
-        <div className="flex-1 min-w-0">
-          <h1 className="text-xl font-bold text-gray-900">{profile.name}</h1>
-          {profile.title && <p className="text-gray-600 text-sm">{profile.title}</p>}
-          {profile.company && (
-            <p className="text-gray-500 text-sm flex items-center gap-1 mt-0.5">
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-2 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-              </svg>
-              {profile.company}
-            </p>
-          )}
-          {profile.school && (
-            <p className="text-gray-500 text-sm flex items-center gap-1 mt-0.5">
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 14l9-5-9-5-9 5 9 5z M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
-              </svg>
-              {profile.school}
-              {profile.major && <span className="text-gray-400">・{profile.major}</span>}
-            </p>
-          )}
-          {!profile.school && profile.major && (
-            <p className="text-gray-500 text-sm flex items-center gap-1 mt-0.5">
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 14l9-5-9-5-9 5 9 5z M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
-              </svg>
-              {profile.major}
-            </p>
-          )}
-          {profile.hobby && (
-            <p className="text-gray-500 text-sm flex items-center gap-1 mt-0.5">
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-              </svg>
-              {profile.hobby}
-            </p>
-          )}
-          {/* 繋がり数バッジ */}
-          <div className="mt-2">
-            <span className="inline-flex items-center gap-1 text-xs bg-indigo-50 text-indigo-600 font-semibold px-2.5 py-1 rounded-full">
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
-              </svg>
-              繋がり {connections.length}人
-            </span>
-          </div>
-        </div>
+    <div className="flex flex-col items-center pt-2">
+      {/* アバター */}
+      <div className="w-24 h-24 rounded-full overflow-hidden bg-indigo-100 flex items-center justify-center mb-3 flex-shrink-0">
+        {profile.avatar_url
+          ? <img src={profile.avatar_url} alt={profile.name} className="w-full h-full object-cover" />
+          : <span className="text-indigo-600 text-3xl font-bold">{profile.name[0]}</span>
+        }
       </div>
 
-      {profile.bio && (
-        <div className="mb-5 p-3 bg-gray-50 rounded-xl">
-          <p className="text-gray-700 text-sm whitespace-pre-wrap leading-relaxed">{profile.bio}</p>
-        </div>
-      )}
+      {/* 名前・役職・場所 */}
+      <h1 className="text-2xl font-bold text-gray-900 mb-1 text-center">{profile.name}</h1>
+      {profile.title && <p className="text-sm text-gray-500 text-center">{profile.title}</p>}
+      {profile.company && <p className="text-sm text-gray-400 text-center mt-0.5">{profile.company}</p>}
+      {profile.school && <p className="text-xs text-gray-400 text-center mt-0.5">{profile.school}{profile.major ? `・${profile.major}` : ''}</p>}
 
-      {profile.sns_links?.length > 0 && (
-        <div className="mb-5">
-          <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">SNS・リンク</h3>
-          <div className="space-y-2">
-            {profile.sns_links.map((link, i) => (
-              <a
-                key={i}
-                href={link.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-2 text-sm text-indigo-600 hover:text-indigo-800 hover:underline"
-              >
-                <span className="text-gray-400 text-xs bg-gray-100 px-2 py-0.5 rounded-full">{link.platform}</span>
-                <span className="truncate">{link.url}</span>
-              </a>
-            ))}
+      {/* 統計 */}
+      <div className="grid grid-cols-3 gap-2 w-full mt-5">
+        {[
+          { label: 'つながり', value: connections.length },
+          { label: '会った回数', value: 0 },
+          { label: 'つながりの強さ', value: connectionStrength },
+        ].map(({ label, value }) => (
+          <div key={label} className="bg-gray-50 rounded-2xl p-3 text-center">
+            <p className="text-[10px] text-gray-400 mb-1 leading-tight">{label}</p>
+            <p className="text-xl font-bold text-gray-900">{value}</p>
           </div>
+        ))}
+      </div>
+
+      {/* 自己紹介 */}
+      {profile.bio && (
+        <div className="w-full mt-5">
+          <h3 className="text-sm font-semibold text-gray-800 mb-2">自己紹介</h3>
+          <p className="text-sm text-gray-600 leading-relaxed">
+            {bioParts.map((part, i) =>
+              part.startsWith('#')
+                ? <span key={i} className="text-indigo-500 font-medium">{part} </span>
+                : part
+            )}
+          </p>
         </div>
       )}
 
       {/* 繋がりリスト */}
       {connections.length > 0 && (
-        <div className="mb-5">
-          <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">繋がり</h3>
+        <div className="w-full mt-5">
+          <h3 className="text-sm font-semibold text-gray-800 mb-2">つながり</h3>
           <div className="space-y-2">
             {connections.map(conn => (
               <Link
@@ -581,7 +561,7 @@ function ViewProfile({ profile, isOwn, connectionStatus, onConnectClick, connect
                 to={`/profile/${conn.id}`}
                 className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-gray-50 transition-colors"
               >
-                <div className="w-8 h-8 rounded-xl bg-indigo-100 flex items-center justify-center text-indigo-600 font-bold text-sm flex-shrink-0">
+                <div className="w-9 h-9 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600 font-bold text-sm flex-shrink-0">
                   {conn.name[0]}
                 </div>
                 <div className="flex-1 min-w-0">
@@ -604,23 +584,23 @@ function ViewProfile({ profile, isOwn, connectionStatus, onConnectClick, connect
       )}
 
       {!isOwn && (
-        <div className="mt-4 pt-4 border-t border-gray-100">
+        <div className="w-full mt-5 pt-4 border-t border-gray-100">
           {connectionStatus === null && (
             <button
               onClick={onConnectClick}
-              className="w-full bg-indigo-600 text-white py-2.5 rounded-xl font-medium hover:bg-indigo-700 transition-colors text-sm"
+              className="w-full bg-indigo-600 text-white py-3 rounded-2xl font-medium hover:bg-indigo-700 transition-colors text-sm"
             >
               繋がりを申請する
             </button>
           )}
           {connectionStatus === 'pending' && (
-            <p className="text-center text-sm text-amber-600 bg-amber-50 py-2.5 rounded-xl">申請中...</p>
+            <p className="text-center text-sm text-amber-600 bg-amber-50 py-3 rounded-2xl">申請中...</p>
           )}
           {connectionStatus === 'accepted' && (
-            <p className="text-center text-sm text-green-600 bg-green-50 py-2.5 rounded-xl font-medium">繋がっています</p>
+            <p className="text-center text-sm text-green-600 bg-green-50 py-3 rounded-2xl font-medium">繋がっています</p>
           )}
           {connectionStatus === 'rejected' && (
-            <p className="text-center text-sm text-gray-400 bg-gray-50 py-2.5 rounded-xl">申請が拒否されました</p>
+            <p className="text-center text-sm text-gray-400 bg-gray-50 py-3 rounded-2xl">申請が拒否されました</p>
           )}
         </div>
       )}
