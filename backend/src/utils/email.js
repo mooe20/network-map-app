@@ -26,6 +26,27 @@ export async function sendVerificationEmail(email, token) {
   });
 }
 
+export async function sendFlightDealsEmail(email, dealsText) {
+  const dealsHtml = dealsText
+    .split('\n')
+    .map((line) => (line.trim() ? `<p style="margin: 0 0 8px; white-space: pre-wrap;">${line}</p>` : ''))
+    .join('');
+  await resend.emails.send({
+    from: FROM,
+    to: email,
+    subject: '【人脈マップ】本日の航空券セール情報',
+    html: `
+      <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; padding: 32px 24px;">
+        <h2 style="color: #4f46e5; margin-bottom: 16px;">✈️ 今日の航空券セール情報</h2>
+        <div style="color: #374151; line-height: 1.7; font-size: 14px;">${dealsHtml}</div>
+        <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 24px 0;" />
+        <p style="color: #9ca3af; font-size: 12px;">この通知は「航空券セール通知」を購読しているため送信されています。プロフィール画面から配信を停止できます。</p>
+        <p style="color: #9ca3af; font-size: 12px;">人脈マップ</p>
+      </div>
+    `,
+  });
+}
+
 export async function sendPasswordResetEmail(email, token) {
   const url = `${APP_URL}/reset-password?token=${token}`;
   await resend.emails.send({
