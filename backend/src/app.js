@@ -25,9 +25,12 @@ app.use('/api/connections', connectionRoutes);
 app.use('/api/flight-deals', flightDealsRoutes);
 
 // 毎朝7時(日本時間)に航空券セール情報を購読者へメール送信
-cron.schedule('0 7 * * *', () => {
-  runFlightDealsJob().catch((err) => console.error('Flight deals job failed:', err));
-}, { timezone: 'Asia/Tokyo' });
+// ANTHROPIC_API_KEY未設定の場合はスキップ(その場合は /api/flight-deals/publish 経由での配信を利用する)
+if (process.env.ANTHROPIC_API_KEY) {
+  cron.schedule('0 7 * * *', () => {
+    runFlightDealsJob().catch((err) => console.error('Flight deals job failed:', err));
+  }, { timezone: 'Asia/Tokyo' });
+}
 
 // 本番環境: ビルド済みフロントエンドを配信
 const frontendDist = join(__dirname, '../../frontend/dist');
