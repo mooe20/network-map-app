@@ -41,3 +41,9 @@ CREATE TABLE IF NOT EXISTS connections (
   created_at TIMESTAMP DEFAULT NOW(),
   UNIQUE(requester_id, receiver_id)
 );
+
+CREATE TABLE IF NOT EXISTS flight_deal_subscriptions (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+  created_at TIMESTAMP DEFAULT NOW()
+);

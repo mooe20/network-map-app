@@ -415,6 +415,52 @@ export default function Profile() {
   );
 }
 
+function FlightDealsToggle() {
+  const [subscribed, setSubscribed] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    api.get('/flight-deals/subscription')
+      .then(res => setSubscribed(res.data.subscribed))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const toggle = async () => {
+    setSaving(true);
+    try {
+      const res = subscribed
+        ? await api.delete('/flight-deals/subscription')
+        : await api.post('/flight-deals/subscription');
+      setSubscribed(res.data.subscribed);
+    } catch {
+      alert('設定の変更に失敗しました');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) return null;
+
+  return (
+    <div className="w-full mt-5 pt-4 border-t border-gray-100">
+      <div className="flex items-center justify-between bg-gray-50 rounded-2xl p-4">
+        <div className="pr-3">
+          <p className="text-sm font-semibold text-gray-800">✈️ 航空券セール通知</p>
+          <p className="text-xs text-gray-400 mt-0.5">毎朝、日本発のお得な航空券セール情報をメールでお知らせします</p>
+        </div>
+        <button
+          onClick={toggle}
+          disabled={saving}
+          className={`flex-shrink-0 w-12 h-7 rounded-full transition-colors relative disabled:opacity-60 ${subscribed ? 'bg-indigo-600' : 'bg-gray-300'}`}
+        >
+          <span className={`absolute top-1 w-5 h-5 bg-white rounded-full shadow transition-transform ${subscribed ? 'translate-x-6' : 'translate-x-1'}`} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function SchoolInput({ value, onChange }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
@@ -582,6 +628,8 @@ function ViewProfile({ profile, isOwn, connectionStatus, onConnectClick, connect
           </div>
         </div>
       )}
+
+      {isOwn && <FlightDealsToggle />}
 
       {!isOwn && (
         <div className="w-full mt-5 pt-4 border-t border-gray-100">
